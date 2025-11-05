@@ -2691,6 +2691,12 @@ impl State {
                         return;
                     }
                 };
+                
+                // Get the contents under the new location to handle focus-follows-mouse
+                let under = self.niri.contents_under(location);
+                let prev_location = self.niri.seat.get_pointer().unwrap().current_location();
+                self.niri.handle_focus_follows_mouse(prev_location, &under);
+
                 self.move_cursor(location);
             }
             Action::LoadConfigFile(path) => {

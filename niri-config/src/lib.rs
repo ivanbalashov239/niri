@@ -1408,6 +1408,7 @@ mod tests {
             layer-rule {
                 match namespace="^notifications$"
                 block-out-from "screencast"
+                exclude-from-capture
             }
 
             binds {
@@ -2454,6 +2455,7 @@ mod tests {
                             kind: Fill,
                         },
                     ),
+                    exclude_from_capture: true,
                     shadow: ShadowRule {
                         off: false,
                         on: false,

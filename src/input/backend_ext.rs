@@ -22,12 +22,21 @@ pub trait NiriInputDevice: input::Device {
     // but it's not clear that this matters in practice?
     // it might be more obvious once we implement it for libinput
     fn output(&self, state: &State) -> Option<Output>;
+
+    /// Whether this device is a touchpad.
+    fn is_touchpad(&self) -> bool;
 }
 
 impl NiriInputDevice for libinput::Device {
     fn output(&self, _state: &State) -> Option<Output> {
         // FIXME: Allow specifying the output per-device?
         None
+    }
+
+    fn is_touchpad(&self) -> bool {
+        // Same heuristic as when applying the touchpad input settings:
+        // libinput reports tap-to-click finger count only for touchpads.
+        self.config_tap_finger_count() > 0
     }
 }
 
@@ -43,16 +52,28 @@ impl NiriInputDevice for WinitVirtualDevice {
         // which are not flipped, and happen to be what we want.
         None
     }
+
+    fn is_touchpad(&self) -> bool {
+        false
+    }
 }
 
 impl NiriInputDevice for VirtualPointerDevice {
     fn output(&self, _: &State) -> Option<Output> {
         self.output()
     }
+
+    fn is_touchpad(&self) -> bool {
+        false
+    }
 }
 
 impl NiriInputDevice for VirtualKeyboardDevice {
     fn output(&self, _: &State) -> Option<Output> {
         None
+    }
+
+    fn is_touchpad(&self) -> bool {
+        false
     }
 }

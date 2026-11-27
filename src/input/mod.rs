@@ -3206,6 +3206,7 @@ impl State {
         mod_key: ModKey,
         trigger: Trigger,
         mods: ModifiersState,
+        is_touchpad: bool,
     ) -> Option<Bind> {
         let modifiers = modifiers_from_state(mods);
 
@@ -3220,6 +3221,11 @@ impl State {
             modifiers,
         );
 
+        // `trackpad=true` binds only react to events from a touchpad, so a bare
+        // `MouseMiddle` bind can open a picker without stealing middle click
+        // from mice and TrackPoints.
+        let bindings = bindings.filter(|bind| !bind.trackpad || is_touchpad);
+
         find_configured_bind(bindings, mod_key, trigger, mods)
     }
 
@@ -3233,6 +3239,8 @@ impl State {
         let button_code = event.button_code();
 
         let button_state = event.state();
+
+        let is_touchpad = event.device().is_touchpad();
 
         let mod_key = self.backend.mod_key(&self.niri.config.borrow());
 
@@ -3288,7 +3296,7 @@ impl State {
                     Some(MouseButton::Forward) => Some(Trigger::MouseForward),
                     _ => None,
                 }
-                .and_then(|trigger| self.find_pointer_bind(mod_key, trigger, mods))
+                .and_then(|trigger| self.find_pointer_bind(mod_key, trigger, mods, is_touchpad))
                 {
                     self.niri.suppressed_buttons.insert(button_code);
                     if should_record_release_bind(
@@ -3584,6 +3592,8 @@ impl State {
 
         let source = event.source();
 
+        let is_touchpad = event.device().is_touchpad();
+
         let mod_key = self.backend.mod_key(&self.niri.config.borrow());
 
         // We received an event for the regular pointer, so show it now. This is also needed for
@@ -3648,6 +3658,7 @@ impl State {
                                 cooldown: None,
                                 allow_when_locked: false,
                                 allow_inhibiting: false,
+                                trackpad: false,
                                 hotkey_overlay_title: None,
                             });
                             let bind_right = Some(Bind {
@@ -3661,13 +3672,24 @@ impl State {
                                 cooldown: None,
                                 allow_when_locked: false,
                                 allow_inhibiting: false,
+                                trackpad: false,
                                 hotkey_overlay_title: None,
                             });
                             (bind_left, bind_right)
                         } else {
                             (
-                                self.find_pointer_bind(mod_key, Trigger::WheelScrollLeft, mods),
-                                self.find_pointer_bind(mod_key, Trigger::WheelScrollRight, mods),
+                                self.find_pointer_bind(
+                                    mod_key,
+                                    Trigger::WheelScrollLeft,
+                                    mods,
+                                    is_touchpad,
+                                ),
+                                self.find_pointer_bind(
+                                    mod_key,
+                                    Trigger::WheelScrollRight,
+                                    mods,
+                                    is_touchpad,
+                                ),
                             )
                         };
 
@@ -3710,6 +3732,7 @@ impl State {
                             cooldown: Some(Duration::from_millis(50)),
                             allow_when_locked: false,
                             allow_inhibiting: false,
+                            trackpad: false,
                             hotkey_overlay_title: None,
                         });
                         let bind_down = Some(Bind {
@@ -3723,6 +3746,7 @@ impl State {
                             cooldown: Some(Duration::from_millis(50)),
                             allow_when_locked: false,
                             allow_inhibiting: false,
+                            trackpad: false,
                             hotkey_overlay_title: None,
                         });
                         (bind_up, bind_down)
@@ -3738,6 +3762,7 @@ impl State {
                             cooldown: Some(Duration::from_millis(50)),
                             allow_when_locked: false,
                             allow_inhibiting: false,
+                            trackpad: false,
                             hotkey_overlay_title: None,
                         });
                         let bind_down = Some(Bind {
@@ -3751,13 +3776,24 @@ impl State {
                             cooldown: Some(Duration::from_millis(50)),
                             allow_when_locked: false,
                             allow_inhibiting: false,
+                            trackpad: false,
                             hotkey_overlay_title: None,
                         });
                         (bind_up, bind_down)
                     } else {
                         (
-                            self.find_pointer_bind(mod_key, Trigger::WheelScrollUp, mods),
-                            self.find_pointer_bind(mod_key, Trigger::WheelScrollDown, mods),
+                            self.find_pointer_bind(
+                                mod_key,
+                                Trigger::WheelScrollUp,
+                                mods,
+                                is_touchpad,
+                            ),
+                            self.find_pointer_bind(
+                                mod_key,
+                                Trigger::WheelScrollDown,
+                                mods,
+                                is_touchpad,
+                            ),
                         )
                     };
 
@@ -3892,8 +3928,18 @@ impl State {
                     .accumulate(horizontal);
                 if ticks != 0 {
                     let (bind_left, bind_right) = (
-                        self.find_pointer_bind(mod_key, Trigger::TouchpadScrollLeft, mods),
-                        self.find_pointer_bind(mod_key, Trigger::TouchpadScrollRight, mods),
+                        self.find_pointer_bind(
+                            mod_key,
+                            Trigger::TouchpadScrollLeft,
+                            mods,
+                            is_touchpad,
+                        ),
+                        self.find_pointer_bind(
+                            mod_key,
+                            Trigger::TouchpadScrollRight,
+                            mods,
+                            is_touchpad,
+                        ),
                     );
 
                     if let Some(right) = bind_right {
@@ -3914,8 +3960,18 @@ impl State {
                     .accumulate(vertical);
                 if ticks != 0 {
                     let (bind_up, bind_down) = (
-                        self.find_pointer_bind(mod_key, Trigger::TouchpadScrollUp, mods),
-                        self.find_pointer_bind(mod_key, Trigger::TouchpadScrollDown, mods),
+                        self.find_pointer_bind(
+                            mod_key,
+                            Trigger::TouchpadScrollUp,
+                            mods,
+                            is_touchpad,
+                        ),
+                        self.find_pointer_bind(
+                            mod_key,
+                            Trigger::TouchpadScrollDown,
+                            mods,
+                            is_touchpad,
+                        ),
                     );
 
                     if let Some(down) = bind_down {
@@ -4354,7 +4410,7 @@ impl State {
                     let modifiers = modifiers_from_state(mods);
 
                     if self.niri.mods_with_tablet_stylus_binds.contains(&modifiers) {
-                        if let Some(bind) = self.find_pointer_bind(mod_key, trigger, mods) {
+                        if let Some(bind) = self.find_pointer_bind(mod_key, trigger, mods, false) {
                             self.niri.suppressed_buttons.insert(button);
                             if should_record_release_bind(
                                 &bind,
@@ -5211,6 +5267,7 @@ fn find_bind<'a, I: Iterator<Item = &'a Bind> + Clone>(
             // It also makes no sense to inhibit the default power key handling.
             // Hardcoded binds must never be inhibited.
             allow_inhibiting: false,
+            trackpad: false,
             hotkey_overlay_title: None,
         });
     }
@@ -6014,6 +6071,7 @@ fn hardcoded_overview_binds<'a>() -> impl Iterator<Item = &'a Bind> + Clone {
             cooldown: None,
             allow_when_locked: false,
             allow_inhibiting: false,
+            trackpad: false,
             hotkey_overlay_title: None,
         }
     }
@@ -6114,6 +6172,7 @@ mod tests {
             cooldown: None,
             allow_when_locked: false,
             allow_inhibiting: true,
+            trackpad: false,
             hotkey_overlay_title: None,
         }
     }

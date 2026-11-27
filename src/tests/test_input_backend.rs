@@ -77,6 +77,10 @@ impl NiriInputDevice for TestInputDevice {
     fn output(&self, _state: &crate::niri::State) -> Option<Output> {
         None
     }
+
+    fn is_touchpad(&self) -> bool {
+        false
+    }
 }
 
 impl Event<TestInputBackend> for TestKeyboardKeyEvent {

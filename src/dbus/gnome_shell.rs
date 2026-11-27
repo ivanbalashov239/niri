@@ -132,6 +132,7 @@ impl GlobalShortcutsPortalBinds {
             cooldown: None,
             allow_when_locked: false,
             allow_inhibiting: true,
+            trackpad: false,
             hotkey_overlay_title: None,
         });
         action

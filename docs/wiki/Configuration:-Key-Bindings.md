@@ -264,6 +264,20 @@ Mouse clicks operate on the window that was focused at the time of the click, no
 
 Note that binding `Mod+MouseLeft` or `Mod+MouseRight` will override the corresponding gesture (moving or resizing the window).
 
+#### Touchpad-only mouse binds
+
+<sup>Since: fork</sup>
+
+Mouse click binds trigger for every pointer device. Add `trackpad=true` to only react to clicks coming from a touchpad:
+
+```kdl
+binds {
+    MouseMiddle trackpad=true { spawn "gridl-overlay"; }
+}
+```
+
+This is useful for bare (modifier-less) binds: a global `MouseMiddle` bind consumes the middle press for mice and TrackPoints too, so their native middle click (paste, autoscroll) stops working. With `trackpad=true` niri only intercepts the middle click that libinput synthesizes for a touchpad three-finger tap or three-finger clickfinger press.
+
 ### Tablet Stylus Bindings
 
 <sup>Since: next release</sup>

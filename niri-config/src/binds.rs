@@ -28,6 +28,12 @@ pub struct Bind {
     pub cooldown: Option<Duration>,
     pub allow_when_locked: bool,
     pub allow_inhibiting: bool,
+    /// Only trigger this bind for events coming from a touchpad.
+    ///
+    /// Used for bare mouse-click binds like `MouseMiddle`, so that a middle
+    /// click on a mouse or TrackPoint keeps its native behavior while a
+    /// touchpad middle click (tap or clickfinger) still runs the bind.
+    pub trackpad: bool,
     pub hotkey_overlay_title: Option<Option<String>>,
 }
 
@@ -1099,6 +1105,7 @@ where
         let mut allow_when_locked = false;
         let mut allow_when_locked_node = None;
         let mut allow_inhibiting = true;
+        let mut trackpad = false;
         let mut hotkey_overlay_title = None;
 
         for (name, val) in &node.properties {
@@ -1137,6 +1144,19 @@ where
                 "allow-inhibiting" => {
                     allow_inhibiting = knuffel::traits::DecodeScalar::decode(val, ctx)?;
                 }
+                "trackpad" => {
+                    trackpad = knuffel::traits::DecodeScalar::decode(val, ctx)?;
+
+                    // Pointer events are the only ones with a device to match
+                    // against; keyboard binds never come from a touchpad.
+                    if key.trigger.is_keyboard() {
+                        ctx.emit_error(DecodeError::unexpected(
+                            name,
+                            "property",
+                            "trackpad is only supported for pointer binds",
+                        ));
+                    }
+                }
                 "hotkey-overlay-title" => {
                     hotkey_overlay_title = Some(knuffel::traits::DecodeScalar::decode(val, ctx)?);
                 }
@@ -1161,6 +1181,7 @@ where
             cooldown: None,
             allow_when_locked: false,
             allow_inhibiting: true,
+            trackpad: false,
             hotkey_overlay_title: None,
         };
 
@@ -1327,6 +1348,7 @@ where
             cooldown,
             allow_when_locked,
             allow_inhibiting,
+            trackpad,
             hotkey_overlay_title,
         })
     }

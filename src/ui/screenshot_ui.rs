@@ -774,6 +774,7 @@ impl ScreenshotUi {
                 cooldown: None,
                 allow_when_locked: true,
                 allow_inhibiting: false,
+                trackpad: false,
                 hotkey_overlay_title: None,
             }
         }
